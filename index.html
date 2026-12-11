@@ -165,10 +165,12 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .chart .wline{stroke:var(--fg);stroke-width:2;fill:none;stroke-linejoin:round}
 .chart .wpt{fill:var(--surface);stroke:var(--fg);stroke-width:2}
 .chart .proj{stroke:var(--c-accent);stroke-width:2;stroke-dasharray:5 4;fill:none}
+.chart .proj2{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 3;fill:none}
 .chart .todayl{stroke:var(--c-accent);stroke-width:1.5;opacity:.6}
 .chart .plbl{fill:var(--muted);font-family:var(--f-mono);font-size:10px}
 .legend .ln{display:inline-block;width:16px;height:0;border-top:2px solid var(--fg);margin-right:6px;vertical-align:3px}
 .legend .ln.d{border-top:2px dashed var(--c-accent)}
+.legend .ln.d2{border-top:1.5px dotted var(--muted)}
 /* Resumen para el pediatra: siempre en claro, pensado para compartir e imprimir */
 .btn-rep{width:100%;background:var(--accent-soft);color:var(--accent)}
 .report{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
@@ -323,7 +325,8 @@ body.rep-open{overflow:hidden}
       <div class="hint" style="margin-bottom:8px">Peso según días de vida, sobre las curvas de la OMS para nenas</div>
       <div class="legend" style="margin-bottom:8px">
         <span><span class="ln"></span>Filippa</span>
-        <span><span class="ln d"></span>Proyección</span>
+        <span><span class="ln d"></span>A su ritmo</span>
+        <span><span class="ln d2"></span>En su percentil</span>
         <span><i style="background:var(--accent-soft)"></i>p15–p85</span>
       </div>
       <div class="chart" id="pChart"><svg id="pSvg" role="img"></svg></div>
@@ -390,7 +393,8 @@ body.rep-open{overflow:hidden}
         <div class="stats" id="rPeso"></div>
         <div class="legend">
           <span><span class="ln"></span>Filippa</span>
-          <span><span class="ln d"></span>Proyección en su percentil</span>
+          <span><span class="ln d"></span>Proyección a su ritmo</span>
+          <span><span class="ln d2"></span>En su percentil</span>
           <span><i style="background:var(--accent-soft)"></i>p15–p85</span>
         </div>
         <div class="chart" id="rChart"><svg id="rSvg" role="img"></svg><div class="rx" aria-hidden="true"><svg id="rSvgX"></svg></div></div>
@@ -907,10 +911,12 @@ body.rep-open{overflow:hidden}
   // mamAll: ml de mamadera promediados sobre todos los días (para ver si cambió el reparto mamadera/teta).
   function feedStats(sorted,fromMs,toMs){
     let days=0,bDays=0,tOnly=0,mat=0,form=0,teta=0,count=0;
+    const first=sorted.length?sorted[0].t:null;
     for(let t=fromMs;t<toMs;){
       const nx=new Date(t);nx.setDate(nx.getDate()+1);const n=nx.getTime();
       const ds=sorted.filter(x=>x.t>=t&&x.t<n);
-      if(ds.length){
+      // el día que se empezó a anotar, si arrancó después de las 6, está incompleto: no se cuenta
+      if(ds.length&&!(first>=t&&first<n&&first-t>6*36e5)){
         days++;count+=ds.length;
         let ml=0,tt=false;
         ds.forEach(x=>{if(x.tipo==="materna"){mat+=+x.ml||0;ml+=+x.ml||0}else if(x.tipo==="formula"){form+=+x.ml||0;ml+=+x.ml||0}else{tt=true;if(x.fin)teta+=(x.fin-x.t)/6e4}});
@@ -919,7 +925,51 @@ body.rep-open{overflow:hidden}
       t=n;
     }
     if(!days)return null;
-    return {days,bDays,tOnly,mat:bDays?mat/bDays:0,form:bDays?form/bDays:0,mamAll:(mat+form)/days,teta:teta/days,count:count/days};
+    return {days,bDays,tOnly,mat:bDays?mat/bDays:0,form:bDays?form/bDays:0,mamAll:(mat+form)/days,matAll:mat/days,formAll:form/days,teta:teta/days,count:count/days};
+  }
+
+  /* ---------- cuánto saca de la teta, deducido de los pesos ----------
+     Lo que necesita por día = gasto (FAO/OMS 2004, lactantes: 88,6 × kg − 99,4 kcal)
+     + lo que guarda al crecer (≈ 6 kcal por gramo ganado en los primeros meses).
+     Leche materna ≈ 0,65 kcal/ml, fórmula ≈ 0,67. Lo que no vino de la mamadera vino de la teta. */
+  const EG=6, KM=.65, KF=.67;
+  const needKcal=(g,rate)=>88.6*g/1000-99.4+EG*rate;
+  function tetaEst(ps,sorted){
+    const out=[];
+    for(let i=1;i<ps.length;i++){
+      const a=ps[i-1],b=ps[i],aa=ageOf(a.fecha),dd=ageOf(b.fecha)-aa;
+      if(aa<7||dd<3)continue;        // la bajada de los primeros días es agua, no falta de leche; tramos muy cortos son ruido de balanza
+      const f=feedStats(sorted,dStart(a.fecha),dStart(b.fecha));
+      if(!f||f.days<dd*.7)continue;  // hacen falta casi todos los días registrados
+      const rate=(b.g-a.g)/dd, gm=(a.g+b.g)/2, need=needKcal(gm,rate);
+      const bot=f.matAll+f.formAll, teta=Math.max(0,(need-f.matAll*KM-f.formAll*KF)/KM);
+      out.push({a,b,dd,rate,gm,bot,teta,min:f.teta,total:bot+teta});
+    }
+    return out;
+  }
+  // ml de teta por minuto, juntando todos los tramos entre controles
+  function tetaRate(est){
+    let ml=0,min=0;est.forEach(e=>{if(e.min>=5){ml+=e.teta*e.dd;min+=e.min*e.dd}});
+    return min?ml/min:null;
+  }
+
+  /* ---------- proyección con el ritmo de los últimos controles ----------
+     k = lo que creció entre los dos últimos controles / lo que la OMS espera para su curva en ese tramo.
+     k = 1 → sigue su percentil; k > 1 → sube de curva. Se aplica a lo que la OMS espera de acá en adelante,
+     así mantiene la desaceleración natural del crecimiento. */
+  const PROJ_DAYS=28;
+  function trend(ps){
+    const last=ps[ps.length-1];if(!last)return null;
+    const al=ageOf(last.fecha), zl=zOf(last.g,al);
+    for(let i=ps.length-2;i>=0;i--){
+      const q=ps[i],aq=ageOf(q.fecha);
+      if(aq<7)break;                 // antes del día 7 manda la bajada fisiológica
+      if(al-aq<5)continue;           // con menos de 5 días la balanza pesa más que el crecimiento
+      const exp=gAt(zOf(q.g,aq),al)-q.g;if(exp<=0)return null;
+      const k=(last.g-q.g)/exp;
+      return {q,k,at:d=>last.g+k*(gAt(zl,d)-last.g)};
+    }
+    return null;
   }
 
   // Conclusiones sobre el peso (bajada inicial, recuperación, cambio de curva)
@@ -949,6 +999,27 @@ body.rep-open{overflow:hidden}
     return ins;
   }
 
+  // Conclusiones sobre cuánto toma en total, sumando la teta estimada con los pesos
+  function tetaIns(ps,sorted,fs,zLast,tAge){
+    const out=[], est=tetaEst(ps,sorted), e=est[est.length-1], r=tetaRate(est);
+    if(e){
+      let s="Entre el "+fmtFecha(e.a.fecha)+" y el "+fmtFecha(e.b.fecha)+" subió "+sgn(Math.round(e.rate))+" g/día. Para eso tuvo que tomar ≈ "+Math.round(e.total/10)*10+" ml/día en total (≈ "+Math.round(e.total/(e.gm/1000))+" ml por kg)";
+      s+=e.bot>0?": la mamadera dio "+Math.round(e.bot)+" ml/día, así que de la teta sacó ≈ "+Math.round(e.teta/10)*10+" ml/día":", todo de la teta";
+      if(e.min>=5)s+=" (con "+Math.round(e.min)+" min/día de teta, ≈ "+dec(e.teta/e.min*10)+" ml cada 10 min)";
+      out.push(s+".");
+    }
+    if(fs&&zLast!=null&&tAge<=MAXAGE-7){
+      const gNow=gAt(zLast,tAge), need=needKcal(gNow,(gAt(zLast,tAge+7)-gNow)/7)/KM;
+      if(r!=null||!fs.teta){
+        const tot=fs.mamAll+(fs.teta?fs.teta*r:0);
+        out.push("Últimos "+fs.days+" días: "+Math.round(fs.mamAll)+" ml/día de mamadera"+(fs.teta?" + "+Math.round(fs.teta)+" min de teta (≈ "+Math.round(fs.teta*r/10)*10+" ml)":"")+" ≈ "+Math.round(tot/10)*10+" ml/día. Para seguir en su curva hoy necesita ≈ "+Math.round(need/10)*10+" ml/día ("+(tot>=need*.9?"está cubierto":"le estarían faltando ≈ "+Math.round((need-tot)/10)*10+" ml/día")+").");
+      }
+    }
+    if(est.length)out.push("La teta se estima con los pesos y el gasto promedio de un bebé (OMS): es un orden de magnitud (±20 %), no una medición.");
+    else if(fs&&fs.teta>0)out.push("Para estimar cuánto saca de la teta hacen falta dos pesos separados por al menos 3 días (después del día 7) con las tomas registradas en el medio.");
+    return out;
+  }
+
   function renderPeso(sorted){
     const ps=sortPesos(), tAge=ageOf(todayStr());
     const last=ps[ps.length-1], prev=ps[ps.length-2];
@@ -967,10 +1038,15 @@ body.rep-open{overflow:hidden}
         $("pRate").innerHTML=big(sgn(Math.round(rate)),"g/día");
         $("pRateC").textContent="desde el "+fmtFecha(prev.fecha)+" · ref. 20–35";
       }else{$("pRate").textContent="—";$("pRateC").textContent="Hace falta otro peso"}
-      const future=tAge<=lAge, target=future?tAge+7:tAge;
+      const future=tAge<=lAge, target=future?tAge+7:tAge, tr=trend(ps);
       $("pProjL").textContent=future?"En 7 días":"Hoy estaría en";
-      $("pProj").innerHTML=big("~"+kg2(gAt(zLast,target)),"kg");
-      $("pProjC").textContent="siguiendo su percentil"+(rate!=null?" · a este ritmo "+kg2(last.g+rate*(target-lAge)):"");
+      if(tr){
+        $("pProj").innerHTML=big("~"+kg2(tr.at(target)),"kg");
+        $("pProjC").textContent="a su ritmo desde el "+fmtFecha(tr.q.fecha)+" (p"+pctTxt(zOf(tr.at(target),target))+") · en su percentil "+kg2(gAt(zLast,target));
+      }else{
+        $("pProj").innerHTML=big("~"+kg2(gAt(zLast,target)),"kg");
+        $("pProjC").textContent="siguiendo su percentil";
+      }
     }else{
       ["pLast","pRate","pPct","pProj"].forEach(id=>$(id).textContent="—");
       $("pProjL").textContent="Hoy estaría en";
@@ -1001,8 +1077,8 @@ body.rep-open{overflow:hidden}
           if(Math.abs(ch)>=.1)ins.push("En los días con mamadera, la leche materna "+(ch<0?"bajó":"subió")+" de "+Math.round(fp.mat)+" a "+Math.round(fs.mat)+" ml/día respecto de la semana anterior, y la fórmula pasó de "+Math.round(fp.form)+" a "+Math.round(fs.form)+" ml/día.");
         }
       }
-      if(fs.teta>0)ins.push("Lo que toma de la teta no se puede medir en ml. La cuenta real la dan los pesos: si sigue en su percentil, está tomando lo que necesita, venga de la mamadera o de la teta.");
     }
+    tetaIns(ps,sorted,fs,zLast,tAge).forEach(t=>ins.push(t));
     const ul=$("pIns");ul.innerHTML="";ul.hidden=!ins.length;
     ins.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)});
 
@@ -1059,10 +1135,12 @@ body.rep-open{overflow:hidden}
       svg.appendChild(svgEl("line",{class:"todayl",x1:X(tAge),x2:X(tAge),y1:pt,y2:pt+ih}));
       const t=svgEl("text",{class:"xl today",x:X(tAge),y:pt-3,"text-anchor":"middle"});t.textContent="hoy";svg.appendChild(t);
     }
-    // proyección siguiendo el percentil del último peso
+    // proyecciones desde el último peso: siguiendo su percentil (fina) y a su ritmo de los últimos controles (punteada)
     if(zLast!=null&&lAge<xmax){
-      const pts=[];for(let d=lAge;d<=xmax;d++)pts.push(X(d).toFixed(1)+","+Y(gAt(zLast,d)/1000).toFixed(1));
-      svg.appendChild(svgEl("path",{class:"proj",d:"M"+pts.join("L")}));
+      const tr=trend(ps), end=Math.min(xmax,Math.max(lAge+PROJ_DAYS,tAge+7));
+      const line=(f,to,cls)=>{const pts=[];for(let d=lAge;d<=to;d++)pts.push(X(d).toFixed(1)+","+Y(f(d)/1000).toFixed(1));svg.appendChild(svgEl("path",{class:cls,d:"M"+pts.join("L")}))};
+      line(d=>gAt(zLast,d),xmax,tr?"proj2":"proj");
+      if(tr)line(tr.at,end,"proj");
     }
     // pesos reales
     if(ps.length>1)svg.appendChild(svgEl("path",{class:"wline",d:"M"+ps.map(p=>X(ageOf(p.fecha)).toFixed(1)+","+Y(p.g/1000).toFixed(1)).join("L")}));
@@ -1161,7 +1239,9 @@ body.rep-open{overflow:hidden}
       }
     }
     $("rFeed").innerHTML=fh||'<div class="empty" style="grid-column:1/-1">No hay tomas cargadas en este período.</div>';
-    $("rTetaNote").textContent=fs&&fs.teta>0?"La teta se registra en minutos: no se puede pasar a ml. Lo que toma en total se ve en la curva de peso.":"";
+    const tI=fs&&fs.teta>0?tetaIns(ps,sorted,R.p==="7"||R.p==="ctrl"?fs:null,zLast,tAge):[];
+    $("rTetaNote").textContent=tI.join(" ");
+    if(tI.length)T.push("· "+tI.join(" "));
     $("rTetaNote").hidden=!$("rTetaNote").textContent;
     let dr="";
     const shown=days.filter(d=>d.count).reverse().slice(0,31);
@@ -1196,7 +1276,7 @@ body.rep-open{overflow:hidden}
       const c=cv.getContext("2d");c.scale(sc,sc);
       c.fillStyle="#fff";c.fillRect(0,0,w+pad*2,hgt+top+pad);
       c.fillStyle="#1d2a26";c.font="700 17px Figtree, system-ui, sans-serif";c.fillText("Filippa · peso por días de vida",pad,26);
-      c.fillStyle="#64736d";c.font="12px Figtree, system-ui, sans-serif";c.fillText("Curvas OMS nenas · franja oscura p15–p85, clara p3–p97 · línea punteada: proyección en su percentil",pad,44);
+      c.fillStyle="#64736d";c.font="12px Figtree, system-ui, sans-serif";c.fillText("Curvas OMS nenas · franja oscura p15–p85, clara p3–p97 · punteada: a su ritmo · fina: en su percentil",pad,44);
       c.drawImage(img,pad,top);URL.revokeObjectURL(url);
       cv.toBlob(bl=>{if(bl&&repPngKey===key)repPng=new File([bl],"curva-peso-filippa.png",{type:"image/png"})},"image/png");
     };
