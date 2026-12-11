@@ -320,6 +320,7 @@ body.rep-open{overflow:hidden}
       <div class="stat s-total"><div class="lbl">Ritmo</div><div class="v num" id="pRate">—</div><div class="cmp" id="pRateC"></div></div>
       <div class="stat s-total"><div class="lbl">Percentil OMS</div><div class="v num" id="pPct">—</div><div class="cmp" id="pPctC"></div></div>
       <div class="stat s-total"><div class="lbl" id="pProjL">Hoy estaría en</div><div class="v num" id="pProj">—</div><div class="cmp" id="pProjC"></div></div>
+      <div class="stat s-teta" id="pTetaH" style="grid-column:1/-1" hidden><div class="lbl">1 hora de teta</div><div class="v num" id="pTetaHv">—</div><div class="cmp" id="pTetaHc"></div></div>
     </div>
     <div>
       <div class="hint" style="margin-bottom:8px">Peso según días de vida, sobre las curvas de la OMS para nenas</div>
@@ -1052,6 +1053,14 @@ body.rep-open{overflow:hidden}
       $("pProjL").textContent="Hoy estaría en";
     }
     drawPeso(ps,tAge,zLast,lAge);
+
+    // equivalencia de la teta en ml, deducida de los pesos
+    const est=tetaEst(ps,sorted), tr60=tetaRate(est);
+    $("pTetaH").hidden=tr60==null;
+    if(tr60!=null){
+      $("pTetaHv").innerHTML=big("≈ "+Math.round(tr60*60/10)*10,"ml");
+      $("pTetaHc").textContent="estimado con los pesos entre "+fmtFecha(est[0].a.fecha)+" y "+fmtFecha(est[est.length-1].b.fecha)+" · orientativo (±20 %)";
+    }
 
     // conclusiones automáticas
     const ins=pesoIns(ps);
