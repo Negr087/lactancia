@@ -968,9 +968,38 @@ body.rep-open{overflow:hidden}
       if(al-aq<5)continue;           // con menos de 5 días la balanza pesa más que el crecimiento
       const exp=gAt(zOf(q.g,aq),al)-q.g;if(exp<=0)return null;
       const k=(last.g-q.g)/exp;
-      return {q,k,at:d=>last.g+k*(gAt(zl,d)-last.g)};
+      return byIntake(ps,{q,k,at:d=>last.g+k*(gAt(zl,d)-last.g)});
     }
-    return null;
+    return byIntake(ps,null);
+  }
+
+  /* Si el último peso tiene más de una semana, el ritmo de los controles ya quedó viejo:
+     desde ese peso se va sumando, día por día, lo que alcanza a crecer con lo que tomó
+     (mamadera + teta estimada − gasto), y hacia adelante se sigue el ritmo de la última semana. */
+  const INTAKE_AFTER=7;
+  function byIntake(ps,base){
+    const last=ps[ps.length-1], al=ageOf(last.fecha), tAge=ageOf(todayStr());
+    if(tAge-al<INTAKE_AFTER||tAge>MAXAGE-7)return base;
+    const sorted=[...tomas].sort((a,b)=>a.t-b.t), r=tetaRate(tetaEst(ps,sorted));
+    let g=last.g, n=0, sum=0;
+    const pts=[g], gains=[];
+    for(let d=al;d<tAge;d++){
+      const a=new Date(dStart(last.fecha));a.setDate(a.getDate()+d-al);
+      const b=new Date(a);b.setDate(b.getDate()+1);
+      const f=feedStats(sorted,a.getTime(),b.getTime());
+      let gain=null;
+      if(f&&(r!=null||!f.teta)){
+        gain=(f.matAll*KM+f.formAll*KF+f.teta*(r||0)*KM-(88.6*g/1000-99.4))/EG;
+        n++;sum+=gain;
+      }else if(n)gain=sum/n;   // día sin registros: el promedio de los que sí tienen
+      else gain=base?(base.at(d+1)-base.at(d)):(gAt(zOf(g,d),d+1)-g);
+      gains.push(gain);g+=gain;pts.push(g);
+    }
+    if(n<5)return base;          // pocos días anotados: no alcanza para estimar
+    const wk=gains.slice(-7), rate=wk.reduce((x,y)=>x+y,0)/wk.length, zT=zOf(g,tAge);
+    const exp=(gAt(zT,tAge+7)-g)/7, k=exp>0?rate/exp:1;
+    return {q:last,k,est:true,rate,gToday:g,
+      at:d=>d<=al?last.g:d<=tAge?pts[Math.min(pts.length-1,Math.floor(d-al))]:g+k*(gAt(zT,d)-g)};
   }
 
   // Conclusiones sobre el peso (bajada inicial, recuperación, cambio de curva)
@@ -1009,6 +1038,12 @@ body.rep-open{overflow:hidden}
       if(e.min>=5)s+=" (con "+Math.round(e.min)+" min/día de teta, ≈ "+dec(e.teta/e.min*10)+" ml cada 10 min)";
       out.push(s+".");
     }
+    const tr=ps.length?trend(ps):null;
+    if(tr&&tr.est){
+      const zT=zOf(tr.gToday,tAge);
+      out.push("Desde el "+fmtFecha(tr.q.fecha)+" no hay pesos. Con lo que tomó estaría en ≈ "+kg2(tr.gToday)+" kg (p"+pctTxt(zT)+"); la última semana le alcanza para ≈ "+sgn(Math.round(tr.rate))+" g/día y su curva pide ≈ "+Math.round((gAt(zT,tAge+7)-tr.gToday)/7)+". Es una cuenta: el próximo peso la confirma o la corrige.");
+      zLast=zT;
+    }
     if(fs&&zLast!=null&&tAge<=MAXAGE-7){
       const gNow=gAt(zLast,tAge), need=needKcal(gNow,(gAt(zLast,tAge+7)-gNow)/7)/KM;
       if(r!=null||!fs.teta){
@@ -1043,7 +1078,7 @@ body.rep-open{overflow:hidden}
       $("pProjL").textContent=future?"En 7 días":"Hoy estaría en";
       if(tr){
         $("pProj").innerHTML=big("~"+kg2(tr.at(target)),"kg");
-        $("pProjC").textContent="a su ritmo desde el "+fmtFecha(tr.q.fecha)+" (p"+pctTxt(zOf(tr.at(target),target))+") · en su percentil "+kg2(gAt(zLast,target));
+        $("pProjC").textContent=(tr.est?"estimado con lo que tomó desde el "+fmtFecha(tr.q.fecha):"a su ritmo desde el "+fmtFecha(tr.q.fecha))+" (p"+pctTxt(zOf(tr.at(target),target))+") · en su percentil "+kg2(gAt(zLast,target));
       }else{
         $("pProj").innerHTML=big("~"+kg2(gAt(zLast,target)),"kg");
         $("pProjC").textContent="siguiendo su percentil";
