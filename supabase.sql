@@ -94,3 +94,30 @@ insert into public.pesos (id, fecha, gramos) values
   ('p20261030', '2026-10-30', 3650),
   ('p20261106', '2026-11-06', 3930)
 on conflict do nothing;
+
+-- 7) Pañales -------------------------------------------------------------------
+create table if not exists public.panales (
+  id         text primary key,
+  t          bigint  not null,              -- hora del cambio, en ms (epoch)
+  pis        boolean not null default false,
+  caca       boolean not null default false,
+  updated_at timestamptz not null default now(),
+  user_id    uuid default auth.uid() references auth.users(id) on delete set null
+);
+create index if not exists panales_t_idx on public.panales (t desc);
+alter table public.panales enable row level security;
+revoke all on public.panales from anon;
+drop policy if exists "familia lee panales"   on public.panales;
+drop policy if exists "familia crea panales"  on public.panales;
+drop policy if exists "familia edita panales" on public.panales;
+drop policy if exists "familia borra panales" on public.panales;
+create policy "familia lee panales"   on public.panales for select to authenticated using (public.es_familia());
+create policy "familia crea panales"  on public.panales for insert to authenticated with check (public.es_familia());
+create policy "familia edita panales" on public.panales for update to authenticated using (public.es_familia()) with check (public.es_familia());
+create policy "familia borra panales" on public.panales for delete to authenticated using (public.es_familia());
+do $$ begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'panales') then
+    alter publication supabase_realtime add table public.panales;
+  end if;
+end $$;

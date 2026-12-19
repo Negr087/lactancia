@@ -90,6 +90,22 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .row .gap{font-size:12px;color:var(--muted)}
 .row .amt{font-family:var(--f-display);font-weight:700;font-size:18px;white-space:nowrap}
 .empty{color:var(--muted);text-align:center;padding:18px 8px}
+/* total del día contra lo que necesita */
+.need{display:flex;flex-direction:column;gap:6px}
+.need-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.need-h .num{font-family:var(--f-display);font-weight:700;font-size:18px}
+.need-bar{position:relative;height:14px;border-radius:7px;background:var(--bg);overflow:hidden;display:flex}
+.need-bar .nb-m{background:var(--c-accent)} .need-bar .nb-t{background:var(--c-teta)}
+.need-bar .nb-goal{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);opacity:.55}
+.need-bar .nb-now{position:absolute;top:-2px;bottom:-2px;width:0;border-left:2px dashed var(--fg);opacity:.5}
+/* pañales */
+.diap{display:flex;flex-direction:column;gap:8px}
+.diap-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.diap-h .num{font-family:var(--f-display);font-weight:700;font-size:18px}
+.diap-b{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dbtn{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 4px;font-weight:700;font-size:14px}
+.dbtn:active{transform:scale(.97)}
+.diap .chips .chip{font-size:13px;padding:6px 12px}
 
 .fab{position:fixed;right:max(18px,calc(env(safe-area-inset-right,0px) + 18px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);border:0;background:var(--fg);color:var(--bg);border-radius:999px;padding:14px 20px;font-weight:700;box-shadow:var(--shadow)}
 
@@ -279,6 +295,20 @@ body.rep-open{overflow:hidden}
       <div class="stat s-formula"><div class="lbl">Fórmula</div><div class="v num" id="stFor">0<span>ml</span></div></div>
       <div class="stat s-teta" style="grid-column:1/-1"><div class="lbl">Teta</div><div class="v num" id="stTeta">0<span>min</span></div></div>
     </div>
+    <div class="need" id="need" hidden>
+      <div class="need-h"><span class="lbl">Total con la teta</span><span class="num" id="needTxt"></span></div>
+      <div class="need-bar" id="needBar" role="img"><div class="nb-m" id="nbM"></div><div class="nb-t" id="nbT"></div><div class="nb-goal" id="nbGoal"></div><div class="nb-now" id="nbNow" hidden></div></div>
+      <div class="hint" id="needSub"></div>
+    </div>
+    <div class="diap">
+      <div class="diap-h"><span class="lbl">Pañales</span><span class="num" id="dpCount">—</span></div>
+      <div class="diap-b">
+        <button class="dbtn" type="button" data-dp="pis">+ Pis</button>
+        <button class="dbtn" type="button" data-dp="caca">+ Caca</button>
+        <button class="dbtn" type="button" data-dp="ambos">+ Los dos</button>
+      </div>
+      <div class="chips" id="dpList"></div>
+    </div>
     <div>
       <div class="tl" id="tl" aria-label="Tomas del día en 24 horas"></div>
       <div class="tlh" style="margin-top:4px"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
@@ -454,6 +484,7 @@ body.rep-open{overflow:hidden}
 
   const pad=n=>String(n).padStart(2,"0");
   const hhmm=ms=>{const d=new Date(ms);return pad(d.getHours())+":"+pad(d.getMinutes())};
+  const startOfDayMs=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
   const startOfDay=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-off);return d.getTime()};
   const atTime=(base,str)=>{const [h,m]=str.split(":").map(Number);const d=new Date(base);d.setHours(h,m,0,0);return d.getTime()};
   const durTxt=min=>min<60?min+" min":Math.floor(min/60)+" h "+(min%60?pad(min%60)+" min":"");
@@ -462,25 +493,31 @@ body.rep-open{overflow:hidden}
   // Completá con los datos de tu proyecto: Supabase → Project Settings → API
   const SUPABASE_URL="https://natgzxjzfhwkttoagqcu.supabase.co";
   const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5hdGd6eGp6Zmh3a3R0b2FncWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwMDIxNTQsImV4cCI6MjA4ODU3ODE1NH0.3VCWhRzR2n1Q6e2vV1jICKhgapRkmErgTuIsDEWbuYE";
-  const TABLE="tomas", PTABLE="pesos", LS_T="tomas", LS_P="pesos", LS_Q="tomas_pendientes", LS_MIG="tomas_migradas_supabase";
-  let sb=null, user=null, channel=null, pChannel=null, queue=[], flushing=false, retryT=null;
+  const TABLE="tomas", PTABLE="pesos", DTABLE="panales", LS_T="tomas", LS_P="pesos", LS_D="panales", LS_Q="tomas_pendientes", LS_MIG="tomas_migradas_supabase";
+  let sb=null, user=null, channel=null, pChannel=null, dChannel=null, queue=[], flushing=false, retryT=null;
   let pesos=[];           // {id,fecha:"YYYY-MM-DD",g}
+  let panales=[];         // {id,t,pis,caca}
   const tblOf=q=>q.tbl||TABLE; // las operaciones viejas en cola no tienen tabla → tomas
 
   function localLoad(){
     try{tomas=JSON.parse(localStorage.getItem(LS_T)||"[]")}catch(e){tomas=[]}
     try{pesos=JSON.parse(localStorage.getItem(LS_P)||"[]")}catch(e){pesos=[]}
+    try{panales=JSON.parse(localStorage.getItem(LS_D)||"[]")}catch(e){panales=[]}
     try{queue=JSON.parse(localStorage.getItem(LS_Q)||"[]")}catch(e){queue=[]}
   }
-  function localSave(){try{localStorage.setItem(LS_T,JSON.stringify(tomas));localStorage.setItem(LS_P,JSON.stringify(pesos));localStorage.setItem(LS_Q,JSON.stringify(queue))}catch(e){}}
+  function localSave(){try{localStorage.setItem(LS_T,JSON.stringify(tomas));localStorage.setItem(LS_P,JSON.stringify(pesos));localStorage.setItem(LS_D,JSON.stringify(panales));localStorage.setItem(LS_Q,JSON.stringify(queue))}catch(e){}}
   const toPRow=r=>({id:r.id,fecha:r.fecha,gramos:r.g});
   const fromPRow=r=>({id:r.id,fecha:String(r.fecha).slice(0,10),g:Number(r.gramos)});
   const upsertPeso=rec=>{const i=pesos.findIndex(x=>x.id===rec.id);if(i>=0)pesos[i]=rec;else pesos.push(rec)};
   const pending=(tbl,id)=>queue.some(q=>q.id===id&&tblOf(q)===tbl);
-  function pesosErr(e){
-    const missing=e&&(e.code==="42P01"||e.code==="PGRST205"||/pesos/.test(e.message||""));
+  const toDRow=r=>({id:r.id,t:r.t,pis:!!r.pis,caca:!!r.caca});
+  const fromDRow=r=>({id:r.id,t:Number(r.t),pis:!!r.pis,caca:!!r.caca});
+  const upsertPanal=rec=>{const i=panales.findIndex(x=>x.id===rec.id);if(i>=0)panales[i]=rec;else panales.push(rec)};
+  function tableErr(e,tbl){
+    const missing=e&&(e.code==="42P01"||e.code==="PGRST205"||new RegExp(tbl).test(e.message||""));
     if(!missing)return;
-    $("notice").textContent="Falta crear la tabla de pesos en Supabase: corré de nuevo supabase.sql. Mientras tanto los pesos quedan en este dispositivo.";
+    const what=tbl===PTABLE?"pesos":"pañales";
+    $("notice").textContent="Falta crear la tabla de "+what+" en Supabase: corré de nuevo supabase.sql. Mientras tanto los "+what+" quedan en este dispositivo.";
     $("notice").hidden=false;
   }
   const toRow=r=>({id:r.id,tipo:r.tipo,t:r.t,fin:r.fin??null,ml:r.ml??null});
@@ -508,6 +545,14 @@ body.rep-open{overflow:hidden}
   }
   function removePeso(id){
     pesos=pesos.filter(x=>x.id!==id);enqueue({op:"delete",tbl:PTABLE,id});
+    localSave();render();flush();buzz([20,60,20]);
+  }
+  function savePanal(id,data){
+    upsertPanal({id,...data});enqueue({op:"upsert",tbl:DTABLE,id,row:toDRow({id,...data})});
+    localSave();render();flush();buzz(25);
+  }
+  function removePanal(id){
+    panales=panales.filter(x=>x.id!==id);enqueue({op:"delete",tbl:DTABLE,id});
     localSave();render();flush();buzz([20,60,20]);
   }
   // Vibración corta como confirmación (Android; en iPhone no hay soporte y no pasa nada)
@@ -545,7 +590,7 @@ body.rep-open{overflow:hidden}
         const {error}=op.op==="delete"
           ?await sb.from(tb).delete().eq("id",op.id)
           :await sb.from(tb).upsert(op.row);
-        if(error){failed=true;if(tb===PTABLE)pesosErr(error);continue}
+        if(error){failed=true;if(tb!==TABLE)tableErr(error,tb);continue}
         queue=queue.filter(q=>q!==op);localSave();
       }
     }catch(e){failed=true}
@@ -571,9 +616,23 @@ body.rep-open{overflow:hidden}
   async function pullPesos(){
     if(!sb||!user)return;
     const {data,error}=await sb.from(PTABLE).select("id,fecha,gramos").order("fecha");
-    if(error){pesosErr(error);return}
+    if(error){tableErr(error,PTABLE);return}
     pesos=data.map(fromPRow);
     queue.forEach(q=>{if(tblOf(q)!==PTABLE)return;if(q.op==="delete")pesos=pesos.filter(x=>x.id!==q.id);else upsertPeso(fromPRow(q.row))});
+    localSave();render();
+  }
+  async function pullPanales(){
+    if(!sb||!user)return;
+    const {data,error}=await sb.from(DTABLE).select("id,t,pis,caca").order("t",{ascending:false}).limit(5000);
+    if(error){tableErr(error,DTABLE);return}
+    panales=data.map(fromDRow);
+    queue.forEach(q=>{if(tblOf(q)!==DTABLE)return;if(q.op==="delete")panales=panales.filter(x=>x.id!==q.id);else upsertPanal(fromDRow(q.row))});
+    localSave();render();
+  }
+  function onPanalChange(p){
+    const id=(p.new&&p.new.id)||(p.old&&p.old.id);
+    if(!id||pending(DTABLE,id))return;
+    if(p.eventType==="DELETE")panales=panales.filter(x=>x.id!==id);else upsertPanal(fromDRow(p.new));
     localSave();render();
   }
 
@@ -619,7 +678,12 @@ body.rep-open{overflow:hidden}
         .on("postgres_changes",{event:"*",schema:"public",table:PTABLE},onPesoChange)
         .subscribe(st=>{if(st==="SUBSCRIBED")pullPesos()});
     }
-    pull();pullPesos();
+    if(!dChannel){
+      dChannel=sb.channel("panales-cambios")
+        .on("postgres_changes",{event:"*",schema:"public",table:DTABLE},onPanalChange)
+        .subscribe(st=>{if(st==="SUBSCRIBED")pullPanales()});
+    }
+    pull();pullPesos();pullPanales();
   }
 
   $("login").addEventListener("submit",async e=>{
@@ -638,8 +702,9 @@ body.rep-open{overflow:hidden}
     if(queue.length&&!confirm("Hay "+queue.length+" cambio(s) sin subir y se van a perder. ¿Salir igual?"))return;
     if(channel){sb.removeChannel(channel);channel=null}
     if(pChannel){sb.removeChannel(pChannel);pChannel=null}
+    if(dChannel){sb.removeChannel(dChannel);dChannel=null}
     await sb.auth.signOut();
-    user=null;tomas=[];pesos=[];queue=[];localSave();render();lock(true);
+    user=null;tomas=[];pesos=[];panales=[];queue=[];localSave();render();lock(true);
   });
 
   async function init(){
@@ -652,9 +717,9 @@ body.rep-open{overflow:hidden}
     }
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
     sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT"&&user){user=null;lock(true)}});
-    window.addEventListener("online",()=>{pull();pullPesos()});
+    window.addEventListener("online",()=>{pull();pullPesos();pullPanales()});
     window.addEventListener("offline",setSync);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();pullPesos()}});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();pullPesos();pullPanales()}});
     const {data:{session}}=await sb.auth.getSession();
     if(session)start(session);else lock(true);
   }
@@ -687,6 +752,8 @@ body.rep-open{overflow:hidden}
     $("stMat").innerHTML=mat+"<span>ml</span>";
     $("stFor").innerHTML=form+"<span>ml</span>";
     $("stTeta").innerHTML=teta+"<span>min</span>";
+    renderNeed(sorted,from,mat+form,teta);
+    renderPanales(from,to);
 
     // timeline
     const tl=$("tl");tl.innerHTML="";
@@ -948,9 +1015,13 @@ body.rep-open{overflow:hidden}
     }
     return out;
   }
-  // ml de teta por minuto, juntando todos los tramos entre controles
+  // ml de teta por minuto, juntando los tramos entre controles. Cada tramo pesa la mitad
+  // por cada 3 semanas de antigüedad: a medida que crece mama distinto y manda lo más reciente.
   function tetaRate(est){
-    let ml=0,min=0;est.forEach(e=>{if(e.min>=5){ml+=e.teta*e.dd;min+=e.min*e.dd}});
+    if(!est.length)return null;
+    const end=ageOf(est[est.length-1].b.fecha);
+    let ml=0,min=0;
+    est.forEach(e=>{if(e.min>=5){const w=e.dd*Math.pow(.5,(end-ageOf(e.b.fecha))/21);ml+=e.teta*w;min+=e.min*w}});
     return min?ml/min:null;
   }
 
@@ -977,8 +1048,8 @@ body.rep-open{overflow:hidden}
      desde ese peso se va sumando, día por día, lo que alcanza a crecer con lo que tomó
      (mamadera + teta estimada − gasto), y hacia adelante se sigue el ritmo de la última semana. */
   const INTAKE_AFTER=7;
-  function byIntake(ps,base){
-    const last=ps[ps.length-1], al=ageOf(last.fecha), tAge=ageOf(todayStr());
+  function byIntake(ps,base,tAge=ageOf(todayStr())){
+    const last=ps[ps.length-1], al=ageOf(last.fecha);
     if(tAge-al<INTAKE_AFTER||tAge>MAXAGE-7)return base;
     const sorted=[...tomas].sort((a,b)=>a.t-b.t), r=tetaRate(tetaEst(ps,sorted));
     let g=last.g, n=0, sum=0;
@@ -1029,9 +1100,77 @@ body.rep-open{overflow:hidden}
     return ins;
   }
 
+  // Cuando llega un peso después de un tramo sin pesar: qué decía la cuenta con lo que tomó y cuánto pesó.
+  // Se calcula solo con lo que se sabía antes de ese peso (si no, la cuenta se ajusta sola y siempre "acierta").
+  function checkEst(ps,sorted){
+    if(ps.length<3)return null;
+    const last=ps[ps.length-1], prev=ps.slice(0,-1), al=ageOf(last.fecha);
+    if(tetaEst(prev,sorted).reduce((n,e)=>n+e.dd,0)<14)return null; // la teta todavía no estaba calibrada
+    const p=byIntake(prev,null,al);
+    return p&&p.est?{from:prev[prev.length-1],last,est:p.gToday,diff:last.g-p.gToday}:null;
+  }
+
+  // Lo que necesita tomar por día (ml) para seguir en su curva, a una edad dada
+  function needNow(ps,age){
+    const last=ps[ps.length-1];if(!last||age>MAXAGE-7||age<7)return null;
+    let z=zOf(last.g,ageOf(last.fecha));
+    const tr=trend(ps);if(tr&&tr.est)z=zOf(tr.gToday,ageOf(todayStr()));
+    const g=gAt(z,age);
+    return needKcal(g,(gAt(z,age+7)-g)/7)/KM;
+  }
+
+  // Barra del día: mamadera + teta estimada contra lo que necesita
+  function renderNeed(sorted,from,mam,teta){
+    const ps=sortPesos(), age=Math.round((from-dStart(NAC))/864e5), need=needNow(ps,age);
+    const r=ps.length?tetaRate(tetaEst(ps,sorted)):null;
+    const show=need!=null&&(r!=null||!teta);
+    $("need").hidden=!show;if(!show)return;
+    const tml=teta*(r||0), tot=mam+tml, scale=Math.max(need,tot)*1.05, pc=v=>(v/scale*100).toFixed(1)+"%";
+    const r10=v=>Math.round(v/10)*10;
+    $("nbM").style.width=pc(mam);$("nbT").style.width=pc(tml);$("nbGoal").style.left=pc(need);
+    const isToday=from===startOfDay(0), frac=isToday?Math.min(1,(Date.now()-from)/864e5):null;
+    $("nbNow").hidden=!isToday;
+    if(isToday)$("nbNow").style.left=pc(need*frac);
+    $("needTxt").textContent="≈ "+r10(tot)+" de "+r10(need)+" ml";
+    let sub="mamadera "+mam+" ml"+(teta?" + teta "+teta+" min ≈ "+r10(tml)+" ml":"")+". La raya es lo que necesita en el día para seguir en su curva";
+    if(isToday)sub+="; la punteada, por dónde iría a esta hora (≈ "+r10(need*frac)+" ml)";
+    $("needSub").textContent=sub+". Orientativo.";
+    $("needBar").setAttribute("aria-label","Tomó aproximadamente "+r10(tot)+" de "+r10(need)+" ml que necesita en el día");
+  }
+
+  // Pañales del día
+  function renderPanales(from,to){
+    const day=panales.filter(x=>x.t>=from&&x.t<to).sort((a,b)=>b.t-a.t);
+    const pis=day.filter(x=>x.pis).length, caca=day.filter(x=>x.caca).length;
+    $("dpCount").textContent=day.length?pis+" pis · "+caca+" caca":"—";
+    const ul=$("dpList");ul.innerHTML="";
+    day.forEach(x=>{
+      const b=document.createElement("button");b.type="button";b.className="chip";
+      b.textContent=hhmm(x.t)+" "+(x.pis&&x.caca?"pis + caca":x.pis?"pis":"caca");
+      b.setAttribute("aria-label","Pañal de las "+hhmm(x.t)+", tocar para borrar");
+      b.addEventListener("click",()=>{if(confirm("¿Borrar el pañal de las "+hhmm(x.t)+"?"))removePanal(x.id)});
+      ul.appendChild(b);
+    });
+  }
+  document.querySelectorAll("[data-dp]").forEach(b=>b.addEventListener("click",()=>{
+    const k=b.dataset.dp;let t=Date.now();
+    if(dayOffset>0){
+      const h=prompt("¿A qué hora fue? (HH:MM)","12:00");if(h==null)return;
+      if(!/^([01]?\d|2[0-3]):[0-5]\d$/.test(h.trim()))return alert("Hora no válida");
+      t=atTime(startOfDay(dayOffset),h.trim().padStart(5,"0"));
+    }
+    savePanal(newId(),{t,pis:k!=="caca",caca:k!=="pis"});
+  }));
+
   // Conclusiones sobre cuánto toma en total, sumando la teta estimada con los pesos
   function tetaIns(ps,sorted,fs,zLast,tAge){
     const out=[], est=tetaEst(ps,sorted), e=est[est.length-1], r=tetaRate(est);
+    const ck=checkEst(ps,sorted);
+    if(ck){
+      const d=Math.round(ck.diff/10)*10;
+      out.push("Del "+fmtFecha(ck.from.fecha)+" al "+fmtFecha(ck.last.fecha)+", con lo que tomó la cuenta daba ≈ "+kg2(ck.est)+" kg y pesó "+kg2(ck.last.g)+" ("+sgn(d)+" g). "+
+        (Math.abs(d)<=100?"La estimación anduvo bien.":d>0?"Creció más de lo estimado: seguramente saca más de la teta de lo que se calculaba. Con este peso la cuenta ya se ajustó.":"Creció menos de lo estimado: la teta le rinde menos de lo que se calculaba. Con este peso la cuenta ya se ajustó."));
+    }
     if(e){
       let s="Entre el "+fmtFecha(e.a.fecha)+" y el "+fmtFecha(e.b.fecha)+" subió "+sgn(Math.round(e.rate))+" g/día. Para eso tuvo que tomar ≈ "+Math.round(e.total/10)*10+" ml/día en total (≈ "+Math.round(e.total/(e.gm/1000))+" ml por kg)";
       s+=e.bot>0?": la mamadera dio "+Math.round(e.bot)+" ml/día, así que de la teta sacó ≈ "+Math.round(e.teta/10)*10+" ml/día":", todo de la teta";
@@ -1275,6 +1414,12 @@ body.rep-open{overflow:hidden}
       }else{fh+=stat("Mamadera",unit("—",""),"no tomó mamadera");T.push("· Sin mamadera")}
       fh+=stat("Teta",hm(fs.teta).replace(/ (min)$/,"<span>$1</span>").replace(/ h /,"<span>h</span> ")+"<span>/día</span>",fs.tOnly?fs.tOnly+(fs.tOnly===1?" día":" días")+" de solo teta":"");
       fh+=stat("Tomas",unit(dec(fs.count),"por día"),"");
+      const dps=panales.filter(x=>x.t>=R.from&&x.t<R.to), dDays=new Set(dps.map(x=>startOfDayMs(x.t))).size;
+      if(dDays){
+        const pp=dps.filter(x=>x.pis).length/dDays, cc=dps.filter(x=>x.caca).length/dDays;
+        fh+=stat("Pañales",unit(dec(pp),"pis")+" "+unit(dec(cc),"caca"),"por día · "+dDays+(dDays===1?" día":" días")+" anotados");
+        T.push("· Pañales: "+dec(pp)+" de pis y "+dec(cc)+" de caca por día ("+dDays+" días anotados)");
+      }
       T.push("· Teta: "+hm(fs.teta)+" por día"+(fs.tOnly?" ("+fs.tOnly+" días de solo teta)":""),"· Tomas: "+dec(fs.count)+" por día");
       if(gaps.length){
         const avg=gaps.reduce((a,b)=>a+b,0)/gaps.length, mx=Math.max(...gaps);
@@ -1290,8 +1435,10 @@ body.rep-open{overflow:hidden}
     let dr="";
     const shown=days.filter(d=>d.count).reverse().slice(0,31);
     if(shown.length){
-      dr='<tr><th>Día</th><th>Materna</th><th>Fórmula</th><th>Teta</th><th>Tomas</th><th>Interv. máx.</th></tr>';
-      shown.forEach(d=>{dr+="<tr><td>"+dayName(d.from,true)+" "+new Date(d.from).getDate()+"</td><td>"+(d.mat?d.mat+" ml":"—")+"</td><td>"+(d.form?d.form+" ml":"—")+"</td><td>"+(d.teta?hm(d.teta):"—")+"</td><td>"+d.count+"</td><td>"+(d.gaps.length?hm(Math.max(...d.gaps)):"—")+"</td></tr>"});
+      dr='<tr><th>Día</th><th>Materna</th><th>Fórmula</th><th>Teta</th><th>Tomas</th><th>Interv. máx.</th><th>Pis / caca</th></tr>';
+      shown.forEach(d=>{
+        const dp=panales.filter(x=>x.t>=d.from&&x.t<d.from+864e5), pc=dp.length?dp.filter(x=>x.pis).length+" / "+dp.filter(x=>x.caca).length:"—";
+        dr+="<tr><td>"+dayName(d.from,true)+" "+new Date(d.from).getDate()+"</td><td>"+(d.mat?d.mat+" ml":"—")+"</td><td>"+(d.form?d.form+" ml":"—")+"</td><td>"+(d.teta?hm(d.teta):"—")+"</td><td>"+d.count+"</td><td>"+(d.gaps.length?hm(Math.max(...d.gaps)):"—")+"</td><td>"+pc+"</td></tr>"});
     }
     $("rDays").innerHTML=dr;
 
