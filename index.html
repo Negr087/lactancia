@@ -106,6 +106,7 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .dbtn{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 4px;font-weight:700;font-size:14px}
 .dbtn:active{transform:scale(.97)}
 .diap .chips .chip{font-size:13px;padding:6px 12px}
+.diap .linkb{align-self:flex-start;font-size:13px}
 
 .fab{position:fixed;right:max(18px,calc(env(safe-area-inset-right,0px) + 18px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);border:0;background:var(--fg);color:var(--bg);border-radius:999px;padding:14px 20px;font-weight:700;box-shadow:var(--shadow)}
 
@@ -307,6 +308,7 @@ body.rep-open{overflow:hidden}
         <button class="dbtn" type="button" data-dp="caca">+ Caca</button>
         <button class="dbtn" type="button" data-dp="ambos">+ Los dos</button>
       </div>
+      <button class="linkb" type="button" id="dpManual">Cargar con otra hora</button>
       <div class="chips" id="dpList"></div>
     </div>
     <div>
@@ -468,6 +470,26 @@ body.rep-open{overflow:hidden}
       <span style="flex:1"></span>
       <button type="button" class="btn btn-ghost" id="pfCancel">Cancelar</button>
       <button type="submit" class="btn btn-primary" id="pfSave">Guardar</button>
+    </div>
+  </form>
+</div>
+
+<div class="scrim" id="dScrim" hidden>
+  <form class="sheet" id="dForm" role="dialog" aria-modal="true" aria-labelledby="dfTitle" novalidate>
+    <h2 id="dfTitle">Nuevo pañal</h2>
+    <div class="seg" role="group" aria-label="Qué tenía">
+      <button type="button" data-dk="pis">Pis</button>
+      <button type="button" data-dk="caca">Caca</button>
+      <button type="button" data-dk="ambos">Los dos</button>
+    </div>
+    <div class="field"><label class="lbl" for="dfHora">Hora</label><input id="dfHora" type="time" required></div>
+    <div class="hint" id="dfHint"></div>
+    <div class="err" id="dfErr" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn btn-danger" id="dfDel" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-ghost" id="dfCancel">Cancelar</button>
+      <button type="submit" class="btn btn-primary">Guardar</button>
     </div>
   </form>
 </div>
@@ -1147,20 +1169,55 @@ body.rep-open{overflow:hidden}
     day.forEach(x=>{
       const b=document.createElement("button");b.type="button";b.className="chip";
       b.textContent=hhmm(x.t)+" "+(x.pis&&x.caca?"pis + caca":x.pis?"pis":"caca");
-      b.setAttribute("aria-label","Pañal de las "+hhmm(x.t)+", tocar para borrar");
-      b.addEventListener("click",()=>{if(confirm("¿Borrar el pañal de las "+hhmm(x.t)+"?"))removePanal(x.id)});
+      b.setAttribute("aria-label","Pañal de las "+hhmm(x.t)+", tocar para cambiar o borrar");
+      b.addEventListener("click",()=>openPanal(x));
       ul.appendChild(b);
     });
   }
+  // Hoy los botones lo cargan en el momento; en un día anterior abren la hoja para poner la hora
   document.querySelectorAll("[data-dp]").forEach(b=>b.addEventListener("click",()=>{
-    const k=b.dataset.dp;let t=Date.now();
-    if(dayOffset>0){
-      const h=prompt("¿A qué hora fue? (HH:MM)","12:00");if(h==null)return;
-      if(!/^([01]?\d|2[0-3]):[0-5]\d$/.test(h.trim()))return alert("Hora no válida");
-      t=atTime(startOfDay(dayOffset),h.trim().padStart(5,"0"));
-    }
-    savePanal(newId(),{t,pis:k!=="caca",caca:k!=="pis"});
+    const k=b.dataset.dp;
+    if(dayOffset>0)return openPanal(null,k);
+    savePanal(newId(),{t:Date.now(),pis:k!=="caca",caca:k!=="pis"});
   }));
+  $("dpManual").addEventListener("click",()=>openPanal(null,"caca"));
+
+  // Hoja para cargar un pañal con hora, o cambiar/borrar uno
+  let dEditing=null, dKind="pis", dConfirm=false, dBase=0;
+  const kindOf=x=>x.pis&&x.caca?"ambos":x.caca?"caca":"pis";
+  function setDKind(k){dKind=k;document.querySelectorAll("[data-dk]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.dk===k)))}
+  function dHint(){
+    const v=$("dfHora").value;
+    $("dfHint").textContent=v?"El "+new Date(dBase).toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"short"})+" a las "+v:"";
+  }
+  function openPanal(rec,k){
+    dEditing=rec;dConfirm=false;$("dfErr").hidden=true;
+    $("dfDel").hidden=!rec;$("dfDel").textContent="Borrar";
+    $("dfTitle").textContent=rec?"Editar pañal":"Nuevo pañal";
+    dBase=rec?startOfDayMs(rec.t):startOfDay(dayOffset);
+    setDKind(rec?kindOf(rec):k||"pis");
+    $("dfHora").value=rec?hhmm(rec.t):dayOffset===0?hhmm(Date.now()):"";
+    dHint();$("dScrim").hidden=false;
+    setTimeout(()=>$("dfHora").focus(),50);
+  }
+  function closePanal(){$("dScrim").hidden=true;dEditing=null}
+  document.querySelectorAll("[data-dk]").forEach(b=>b.addEventListener("click",()=>setDKind(b.dataset.dk)));
+  $("dfHora").addEventListener("input",dHint);
+  $("dfCancel").addEventListener("click",closePanal);
+  $("dScrim").addEventListener("click",e=>{if(e.target===$("dScrim"))closePanal()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("dScrim").hidden)closePanal()});
+  $("dfDel").addEventListener("click",()=>{
+    if(!dConfirm){dConfirm=true;$("dfDel").textContent="¿Seguro? Tocá de nuevo";return}
+    removePanal(dEditing.id);closePanal();
+  });
+  $("dForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const v=$("dfHora").value;
+    if(!v){$("dfErr").textContent="Poné la hora.";$("dfErr").hidden=false;return}
+    const t=atTime(dBase,v);
+    if(t>Date.now()+5*6e4){$("dfErr").textContent="Esa hora todavía no pasó.";$("dfErr").hidden=false;return}
+    savePanal(dEditing?dEditing.id:newId(),{t,pis:dKind!=="caca",caca:dKind!=="pis"});closePanal();
+  });
 
   // Conclusiones sobre cuánto toma en total, sumando la teta estimada con los pesos
   function tetaIns(ps,sorted,fs,zLast,tAge){
