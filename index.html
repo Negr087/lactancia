@@ -2,35 +2,36 @@
 <title>Tomas de Filippa</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,0..100&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
 /* Layout: una columna tipo app — "desde la última toma" arriba, acciones rápidas, resumen del día, línea de 24 h, lista */
 :root{
-  --bg:#f3f6f4; --surface:#ffffff; --fg:#1d2a26; --muted:#64736d; --line:#dfe6e2;
-  --materna:#e0894f; --materna-soft:#fbeadf;
-  --formula:#4a7fc1; --formula-soft:#e3ecf8;
-  --teta:#c25b86; --teta-soft:#f7e4ec;
-  --accent:#2f6e5c; --accent-soft:#dcebe5;
+  --bg:#f7f2ea; --surface:#fffdf9; --fg:#27241f; --muted:#6e685d; --line:#ebe3d6;
+  --materna:#a24f1f; --materna-soft:#fbe9dc;
+  --formula:#3a68a6; --formula-soft:#e4ecf6;
+  --teta:#a8476f; --teta-soft:#f7e3ea;
+  --accent:#2f6e5c; --accent-soft:#e0ebe2;
   --danger:#b3422f;
-  --f-display:"Bricolage Grotesque", "Figtree", system-ui, sans-serif;
-  --f-body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-display:"Fraunces", Georgia, serif;
+  --f-body:"Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num:"Inter Tight", system-ui, sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --shadow:0 1px 2px rgba(20,40,34,.06),0 6px 18px rgba(20,40,34,.06);
+  --shadow:0 1px 2px rgba(60,42,20,.05),0 8px 22px rgba(60,42,20,.06);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121816; --surface:#1b2320; --fg:#e8efec; --muted:#93a39c; --line:#2b3632;
+  --bg:#161411; --surface:#211e1a; --fg:#f0ebe3; --muted:#a59e92; --line:#35302a;
   --materna:#f0a06b; --materna-soft:#3a2a20; --formula:#7ea8e0; --formula-soft:#1f2b3b;
   --teta:#e384ad; --teta-soft:#3a2230; --accent:#7cc4ab; --accent-soft:#1f3530; --danger:#ef7d68;
   --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121816; --surface:#1b2320; --fg:#e8efec; --muted:#93a39c; --line:#2b3632;
+  --bg:#161411; --surface:#211e1a; --fg:#f0ebe3; --muted:#a59e92; --line:#35302a;
   --materna:#f0a06b; --materna-soft:#3a2a20; --formula:#7ea8e0; --formula-soft:#1f2b3b;
   --teta:#e384ad; --teta-soft:#3a2230; --accent:#7cc4ab; --accent-soft:#1f3530; --danger:#ef7d68;
   --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 120px;display:flex;flex-direction:column;gap:18px}
-h1,h2{font-family:var(--f-display);margin:0;text-wrap:balance}
+h1,h2{font-family:var(--f-display);font-weight:600;font-variation-settings:"SOFT" 100;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -41,7 +42,7 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .sync{font-size:12px;color:var(--muted)}
 
 .since{background:var(--accent-soft);border-radius:20px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.since .big{font-family:var(--f-display);font-size:40px;font-weight:700;line-height:1;color:var(--accent)}
+.since .big{font-family:var(--f-num);font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .since .sub{color:var(--muted);font-size:14px;margin-top:4px}
 
 .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -67,7 +68,7 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .stat{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.stat .v{font-family:var(--f-display);font-size:24px;font-weight:700;line-height:1.1}
+.stat .v{font-family:var(--f-num);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .stat .v span{font-size:14px;font-weight:500;color:var(--muted);margin-left:2px}
 .s-total{background:var(--bg)} .s-materna{background:var(--materna-soft)} .s-formula{background:var(--formula-soft)} .s-teta{background:var(--teta-soft)}
 .s-materna .v{color:var(--materna)} .s-formula .v{color:var(--formula)} .s-teta .v{color:var(--teta)}
@@ -88,20 +89,22 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .p-formula{background:var(--formula-soft);color:var(--formula)}
 .p-teta{background:var(--teta-soft);color:var(--teta)}
 .row .gap{font-size:12px;color:var(--muted)}
-.row .amt{font-family:var(--f-display);font-weight:700;font-size:18px;white-space:nowrap}
+.row .amt{font-family:var(--f-num);font-weight:700;font-size:18px;white-space:nowrap}
 .empty{color:var(--muted);text-align:center;padding:18px 8px}
 /* total del día contra lo que necesita */
 .need{display:flex;flex-direction:column;gap:6px}
+.blk{border-top:1px solid var(--line);padding-top:16px}
+.blk-h{font-family:var(--f-display);font-weight:600;font-variation-settings:"SOFT" 100;font-size:16px;letter-spacing:-.01em;margin:0}
 .need-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.need-h .num{font-family:var(--f-display);font-weight:700;font-size:18px}
+.need-h .num{font-family:var(--f-num);font-weight:700;font-size:18px}
 .need-bar{position:relative;height:14px;border-radius:7px;background:var(--bg);overflow:hidden;display:flex}
 .need-bar .nb-m{background:var(--c-accent)} .need-bar .nb-t{background:var(--c-teta)}
 .need-bar .nb-goal{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);opacity:.55}
 .need-bar .nb-now{position:absolute;top:-2px;bottom:-2px;width:0;border-left:2px dashed var(--fg);opacity:.5}
 /* pañales */
-.diap{display:flex;flex-direction:column;gap:8px}
+.diap{display:flex;flex-direction:column;gap:10px}
 .diap-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.diap-h .num{font-family:var(--f-display);font-weight:700;font-size:18px}
+.diap-h .num{font-family:var(--f-num);font-weight:700;font-size:18px}
 .diap-b{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dbtn{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 4px;font-weight:700;font-size:14px}
 .dbtn:active{transform:scale(.97)}
@@ -109,7 +112,7 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .diap .linkb{align-self:flex-start;font-size:13px}
 .dgoal{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center}
 .dgoal .lbl{font-size:12px}
-.dgoal .num{font-family:var(--f-display);font-weight:700;font-size:15px;white-space:nowrap}
+.dgoal .num{font-family:var(--f-num);font-weight:700;font-size:15px;white-space:nowrap}
 .dgoal .need-bar{height:12px}
 .need-bar .nb-pis{background:var(--c-pis)} .need-bar .nb-caca{background:var(--c-caca)}
 
@@ -160,7 +163,7 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .chart.sel .col.on{opacity:1}
 .chart .hit{fill:transparent;cursor:pointer}
 .tip{position:absolute;transform:translate(-50%,calc(-100% - 8px));background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:12px;padding:10px 12px;font-size:13px;min-width:150px;pointer-events:auto;z-index:2}
-.tip b{display:block;font-family:var(--f-display);font-size:14px;margin-bottom:4px}
+.tip b{display:block;font-family:var(--f-num);font-size:14px;margin-bottom:4px}
 .tip .r{display:flex;justify-content:space-between;gap:14px;align-items:center}
 .tip .r span:first-child{color:var(--muted)}
 .tip .r i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
@@ -201,13 +204,13 @@ body.rep-open{overflow:hidden}
 .rbar .btn{padding:10px 14px;font-size:14px}
 .rwrap{padding:16px max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 40px)}
 .rdoc{
-  --bg:#f3f6f4; --surface:#ffffff; --fg:#1d2a26; --muted:#64736d; --line:#dfe6e2;
-  --materna:#e0894f; --materna-soft:#fbeadf; --formula:#4a7fc1; --formula-soft:#e3ecf8;
-  --teta:#c25b86; --teta-soft:#f7e4ec; --accent:#2f6e5c; --accent-soft:#dcebe5; --danger:#b3422f;
+  --bg:#f7f2ea; --surface:#fffdf9; --fg:#27241f; --muted:#6e685d; --line:#ebe3d6;
+  --materna:#a24f1f; --materna-soft:#fbe9dc; --formula:#3a68a6; --formula-soft:#e4ecf6;
+  --teta:#a8476f; --teta-soft:#f7e3ea; --accent:#2f6e5c; --accent-soft:#e0ebe2; --danger:#b3422f;
   --c-materna:#d97a3c; --c-formula:#4a7fc1; --c-teta:#c25b86; --c-accent:#2f6e5c;
   color-scheme:light;background:var(--surface);color:var(--fg);max-width:720px;margin:0 auto;padding:22px 18px;border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:22px}
 .rdoc h1{font-size:24px}
-.rdoc h3{font-family:var(--f-display);font-size:17px;margin:0 0 10px}
+.rdoc h3{font-family:var(--f-display);font-weight:600;font-variation-settings:"SOFT" 100;letter-spacing:-.01em;font-size:18px;margin:0 0 10px}
 .rdoc section{display:flex;flex-direction:column;gap:10px}
 .rdoc .rsub{font-size:14px;color:var(--muted);margin-top:4px}
 .rdoc .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -301,13 +304,13 @@ body.rep-open{overflow:hidden}
       <div class="stat s-formula"><div class="lbl">Fórmula</div><div class="v num" id="stFor">0<span>ml</span></div></div>
       <div class="stat s-teta" style="grid-column:1/-1"><div class="lbl">Teta</div><div class="v num" id="stTeta">0<span>min</span></div></div>
     </div>
-    <div class="need" id="need" hidden>
+    <div class="need blk" id="need" hidden>
       <div class="need-h"><span class="lbl">Total con la teta</span><span class="num" id="needTxt"></span></div>
       <div class="need-bar" id="needBar" role="img"><div class="nb-m" id="nbM"></div><div class="nb-t" id="nbT"></div><div class="nb-goal" id="nbGoal"></div><div class="nb-now" id="nbNow" hidden></div></div>
       <div class="hint" id="needSub"></div>
     </div>
-    <div class="diap">
-      <div class="diap-h"><span class="lbl">Pañales</span><span class="num" id="dpCount">—</span></div>
+    <div class="diap blk">
+      <div class="diap-h"><h3 class="blk-h">Pañales</h3><span class="num" id="dpCount">—</span></div>
       <div class="diap-b">
         <button class="dbtn" type="button" data-dp="pis">+ Pis</button>
         <button class="dbtn" type="button" data-dp="caca">+ Caca</button>
@@ -319,7 +322,8 @@ body.rep-open{overflow:hidden}
       <button class="linkb" type="button" id="dpManual">Cargar con otra hora</button>
       <div class="chips" id="dpList"></div>
     </div>
-    <div>
+    <div class="blk">
+      <h3 class="blk-h" style="margin-bottom:10px">Tomas del día</h3>
       <div class="tl" id="tl" aria-label="Tomas del día en 24 horas"></div>
       <div class="tlh" style="margin-top:4px"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
     </div>
@@ -1545,9 +1549,9 @@ body.rep-open{overflow:hidden}
       const sc=2, top=58, pad=16, cv=document.createElement("canvas");
       cv.width=(w+pad*2)*sc;cv.height=(hgt+top+pad)*sc;
       const c=cv.getContext("2d");c.scale(sc,sc);
-      c.fillStyle="#fff";c.fillRect(0,0,w+pad*2,hgt+top+pad);
-      c.fillStyle="#1d2a26";c.font="700 17px Figtree, system-ui, sans-serif";c.fillText("Filippa · peso por días de vida",pad,26);
-      c.fillStyle="#64736d";c.font="12px Figtree, system-ui, sans-serif";c.fillText("Curvas OMS nenas · franja oscura p15–p85, clara p3–p97 · punteada: a su ritmo · fina: en su percentil",pad,44);
+      c.fillStyle="#fffdf9";c.fillRect(0,0,w+pad*2,hgt+top+pad);
+      c.fillStyle="#27241f";c.font="600 18px Fraunces, Georgia, serif";c.fillText("Filippa · peso por días de vida",pad,26);
+      c.fillStyle="#6e685d";c.font="12px 'Inter Tight', system-ui, sans-serif";c.fillText("Curvas OMS nenas · franja oscura p15–p85, clara p3–p97 · punteada: a su ritmo · fina: en su percentil",pad,44);
       c.drawImage(img,pad,top);URL.revokeObjectURL(url);
       cv.toBlob(bl=>{if(bl&&repPngKey===key)repPng=new File([bl],"curva-peso-filippa.png",{type:"image/png"})},"image/png");
     };
