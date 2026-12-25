@@ -107,6 +107,11 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .dbtn:active{transform:scale(.97)}
 .diap .chips .chip{font-size:13px;padding:6px 12px}
 .diap .linkb{align-self:flex-start;font-size:13px}
+.dgoal{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center}
+.dgoal .lbl{font-size:12px}
+.dgoal .num{font-family:var(--f-display);font-weight:700;font-size:15px;white-space:nowrap}
+.dgoal .need-bar{height:12px}
+.need-bar .nb-pis{background:var(--c-pis)} .need-bar .nb-caca{background:var(--c-caca)}
 
 .fab{position:fixed;right:max(18px,calc(env(safe-area-inset-right,0px) + 18px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);border:0;background:var(--fg);color:var(--bg);border-radius:999px;padding:14px 20px;font-weight:700;box-shadow:var(--shadow)}
 
@@ -135,9 +140,9 @@ header h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
 .linkb{border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;padding:0}
 #login .field input{font-family:var(--f-body);font-size:17px}
 /* Semana: colores de gráfico validados (contraste + daltonismo) para cada modo */
-:root{--c-materna:#d97a3c;--c-formula:#4a7fc1;--c-teta:#c25b86;--c-accent:#2f6e5c}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c-materna:#d27a40;--c-formula:#5f95e0;--c-teta:#cf6895;--c-accent:#5aa58b}}
-:root[data-theme="dark"]{--c-materna:#d27a40;--c-formula:#5f95e0;--c-teta:#cf6895;--c-accent:#5aa58b}
+:root{--c-materna:#d97a3c;--c-formula:#4a7fc1;--c-teta:#c25b86;--c-accent:#2f6e5c;--c-pis:#e0b100;--c-caca:#8a5a2b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c-materna:#d27a40;--c-formula:#5f95e0;--c-teta:#cf6895;--c-accent:#5aa58b;--c-pis:#e8c341;--c-caca:#b07a45}}
+:root[data-theme="dark"]{--c-materna:#d27a40;--c-formula:#5f95e0;--c-teta:#cf6895;--c-accent:#5aa58b;--c-pis:#e8c341;--c-caca:#b07a45}
 .wk-head{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px}
 .seg4{grid-template-columns:repeat(4,1fr)}
 .seg4 button{font-size:13px;padding-inline:2px}
@@ -308,6 +313,9 @@ body.rep-open{overflow:hidden}
         <button class="dbtn" type="button" data-dp="caca">+ Caca</button>
         <button class="dbtn" type="button" data-dp="ambos">+ Los dos</button>
       </div>
+      <div class="dgoal"><span class="lbl">Pis</span><div class="need-bar" id="dgPisBar" role="img"><div class="nb-pis" id="dgPis"></div><div class="nb-goal" id="dgPisGoal"></div><div class="nb-now" id="dgPisNow" hidden></div></div><span class="num" id="dgPisTxt"></span></div>
+      <div class="dgoal"><span class="lbl">Caca</span><div class="need-bar" id="dgCacaBar" role="img"><div class="nb-caca" id="dgCaca"></div><div class="nb-goal" id="dgCacaGoal"></div></div><span class="num" id="dgCacaTxt"></span></div>
+      <div class="hint" id="dgHint"></div>
       <button class="linkb" type="button" id="dpManual">Cargar con otra hora</button>
       <div class="chips" id="dpList"></div>
     </div>
@@ -1161,10 +1169,25 @@ body.rep-open{overflow:hidden}
   }
 
   // Pañales del día
+  const PIS_GOAL=6, CACA_GOAL=1;
   function renderPanales(from,to){
     const day=panales.filter(x=>x.t>=from&&x.t<to).sort((a,b)=>b.t-a.t);
     const pis=day.filter(x=>x.pis).length, caca=day.filter(x=>x.caca).length;
-    $("dpCount").textContent=day.length?pis+" pis · "+caca+" caca":"—";
+    $("dpCount").textContent=day.length?day.length+(day.length===1?" pañal":" pañales"):"—";
+    // barras contra lo esperable por día: ≥ 6 mojados (bien establecido); caca ≈ 1 como referencia
+    const isToday=from===startOfDay(0), frac=isToday?Math.min(1,(Date.now()-from)/864e5):null;
+    const bar=(k,v,goal,now)=>{
+      const sc=Math.max(goal,v)*1.05, pc=x=>(x/sc*100).toFixed(1)+"%";
+      $("dg"+k).style.width=pc(v);$("dg"+k+"Goal").style.left=pc(goal);
+      if(now!==undefined){$("dg"+k+"Now").hidden=now==null;if(now!=null)$("dg"+k+"Now").style.left=pc(now)}
+      $("dg"+k+"Txt").textContent=v+" de "+goal;
+      $("dg"+k+"Bar").setAttribute("aria-label",(k==="Pis"?"Pañales mojados: ":"Cacas: ")+v+" de "+goal);
+    };
+    bar("Pis",pis,PIS_GOAL,isToday?PIS_GOAL*frac:null);
+    bar("Caca",caca,CACA_GOAL);
+    let h="Lo esperable a esta edad: 6 o más pañales mojados por día"+(isToday?" (la punteada marca por dónde iría a esta hora)":"")+". La caca varía mucho: de varias por día a una cada 2 o 3 días puede ser normal si es blanda y está bien.";
+    if(!isToday&&day.length&&pis<4)h="Ese día hubo menos de 4 pañales mojados anotados. Si fue así de verdad y se repite, conviene consultar. "+h;
+    $("dgHint").textContent=h;
     const ul=$("dpList");ul.innerHTML="";
     day.forEach(x=>{
       const b=document.createElement("button");b.type="button";b.className="chip";
