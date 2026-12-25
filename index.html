@@ -236,6 +236,43 @@ body.rep-open{overflow:hidden}
   .rtbl tr{break-inside:avoid}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+/* ---------- animaciones (solo si el teléfono no pide reducir movimiento) ---------- */
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 82px);transform:translate(-50%,16px);opacity:0;transition:opacity .2s ease,transform .25s ease;background:var(--fg);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;z-index:40;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--shadow);font-size:14px;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:transparent;color:var(--accent-soft);font-weight:700;padding:8px 10px;border-radius:8px;white-space:nowrap}
+.live .pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px}
+.spark{position:fixed;width:7px;height:7px;border-radius:50%;pointer-events:none;z-index:50}
+@media (prefers-reduced-motion: no-preference){
+  .scrim{opacity:0;transition:opacity .22s ease}
+  .scrim.open{opacity:1}
+  .scrim .sheet{transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .scrim.open .sheet{transform:none}
+  .need-bar>div{transition:width .55s cubic-bezier(.2,.8,.2,1),left .55s cubic-bezier(.2,.8,.2,1)}
+  @keyframes rowIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  @keyframes glow{from{background:var(--glow,var(--accent-soft))}to{background:transparent}}
+  .row.flash{animation:rowIn .35s ease both,glow 1.6s ease .1s both;border-radius:10px}
+  .chip.flash{animation:rowIn .35s ease both}
+  @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes pop{from{transform:scale(0)}60%{transform:scale(1.3)}to{transform:scale(1)}}
+  @keyframes fade{from{opacity:0}}
+  @keyframes grow{from{transform:scaleY(0)}}
+  .anim .wline{stroke-dasharray:1;animation:draw 1s cubic-bezier(.4,0,.2,1) both;animation-delay:calc(0ms - var(--el,0ms))}
+  .anim .wpt{transform-box:fill-box;transform-origin:center;animation:pop .35s ease both;animation-delay:calc(var(--i,0) * 90ms - var(--el,0ms))}
+  .anim .proj,.anim .proj2{animation:fade .6s ease both;animation-delay:calc(800ms - var(--el,0ms))}
+  .anim .col path{transform-box:fill-box;transform-origin:bottom;animation:grow .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 45ms - var(--el,0ms))}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(194,91,134,0)}50%{box-shadow:0 0 0 7px rgba(194,91,134,.18)}}
+  @keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+  .live{animation:breathe 3.2s ease-in-out infinite}
+  .live .pulse{animation:blink 2s ease-in-out infinite}
+  @keyframes slideL{from{opacity:.2;transform:translateX(32px)}}
+  @keyframes slideR{from{opacity:.2;transform:translateX(-32px)}}
+  .slide-l{animation:slideL .28s cubic-bezier(.2,.8,.2,1)}
+  .slide-r{animation:slideR .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes spark{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+  .spark{animation:spark .9s cubic-bezier(.2,.8,.2,1) forwards}
+  @keyframes cheer{0%,100%{transform:scale(1)}40%{transform:scale(1.25)}}
+  .cheer{display:inline-block;animation:cheer .6s ease 2}
+}
 </style>
 
 <div class="wrap">
@@ -269,7 +306,7 @@ body.rep-open{overflow:hidden}
 
   <div id="live" class="live" hidden>
     <div>
-      <div style="font-size:13px;opacity:.9;font-weight:600">Teta en curso · desde <span id="liveStart" class="num"></span></div>
+      <div style="font-size:13px;opacity:.9;font-weight:600"><span class="pulse" aria-hidden="true"></span>Teta en curso · desde <span id="liveStart" class="num"></span></div>
       <div class="t" id="liveTimer">00:00</div>
       <div class="wl" id="liveWl" hidden>☀ La pantalla queda encendida</div>
     </div>
@@ -291,7 +328,7 @@ body.rep-open{overflow:hidden}
     </button>
   </section>
 
-  <section class="card">
+  <section class="card" id="dayCard">
     <div class="daynav">
       <button class="navb" id="prev" type="button" aria-label="Día anterior">‹</button>
       <h2 id="dayTitle">Hoy</h2>
@@ -385,6 +422,7 @@ body.rep-open{overflow:hidden}
 </div>
 
 <button class="fab" id="fab" type="button">+ Cargar toma</button>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Deshacer</button></div>
 
 <div class="scrim" id="scrim" hidden>
   <form class="sheet" id="form" role="dialog" aria-modal="true" aria-labelledby="fTitle" novalidate>
@@ -521,6 +559,60 @@ body.rep-open{overflow:hidden}
   const startOfDayMs=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
   const startOfDay=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-off);return d.getTime()};
   const atTime=(base,str)=>{const [h,m]=str.split(":").map(Number);const d=new Date(base);d.setHours(h,m,0,0);return d.getTime()};
+  /* ---------- animaciones: hojas, avisos con deshacer, resaltado, festejo ---------- */
+  const reduceMotion=()=>window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function showScrim(el){clearTimeout(el._t);el.hidden=false;void el.offsetWidth;el.classList.add("open")}
+  function hideScrim(el){el.classList.remove("open");clearTimeout(el._t);el._t=setTimeout(()=>{if(!el.classList.contains("open"))el.hidden=true},reduceMotion()?0:300)}
+  const isOpen=id=>$(id).classList.contains("open");
+  let toastT=null;
+  function toast(msg,undo){
+    const el=$("toast");$("toastMsg").textContent=msg;$("toastUndo").hidden=!undo;el._undo=undo||null;
+    clearTimeout(el._t);el.hidden=false;void el.offsetWidth;el.classList.add("show");
+    clearTimeout(toastT);toastT=setTimeout(hideToast,undo?5000:2200);
+  }
+  function hideToast(){const el=$("toast");el.classList.remove("show");el._undo=null;clearTimeout(el._t);el._t=setTimeout(()=>{if(!el.classList.contains("show"))el.hidden=true},300)}
+  // lo que hay que hacer para volver atrás un cambio: restaurar cómo estaba o sacar lo que se agregó
+  function undoFor(list,id,saveFn,removeFn){
+    const prev=list().find(x=>x.id===id), copy=prev?{...prev}:null;
+    return ()=>{if(copy){const {id:_,...d}=copy;saveFn(id,d)}else removeFn(id)};
+  }
+  // lo recién cargado se resalta; el tiempo transcurrido se descuenta si la lista se vuelve a dibujar
+  let flashId=null, flashAt=0;
+  function markFlash(id){flashId=id;flashAt=Date.now()}
+  function flashEl(el,id,glow){
+    const e=Date.now()-flashAt;
+    if(id!==flashId||e>1800)return;
+    el.classList.add("flash");if(glow)el.style.setProperty("--glow",glow);
+    el.style.animationDelay=(-e)+"ms,"+(100-e)+"ms";
+  }
+  // gráficos: se animan cuando cambian los datos, no cada vez que se redibujan
+  function animKey(svg,key,dur){
+    const now=Date.now();
+    if(svg._k!==key){svg._k=key;svg._a0=now}
+    const el=now-svg._a0;
+    svg.classList.toggle("anim",el<dur);svg.style.setProperty("--el",el+"ms");
+  }
+  // festejo: chispitas que salen de un elemento
+  function sparkle(el){
+    if(reduceMotion()||!el)return;
+    const r=el.getBoundingClientRect(), cols=["var(--c-pis)","var(--c-teta)","var(--c-accent)","var(--c-materna)","var(--c-formula)"];
+    for(let i=0;i<16;i++){
+      const s=document.createElement("span");s.className="spark";
+      const a=Math.PI*2*i/16+Math.random()*.4, d=30+Math.random()*40;
+      s.style.left=(r.left+r.width*(.2+Math.random()*.6))+"px";s.style.top=(r.top+r.height/2)+"px";
+      s.style.background=cols[i%cols.length];s.style.setProperty("--dx",Math.cos(a)*d+"px");s.style.setProperty("--dy",Math.sin(a)*d-10+"px");
+      document.body.appendChild(s);setTimeout(()=>s.remove(),1000);
+    }
+  }
+  // una vez por día y por meta, y solo si se cruzó la meta mientras la app estaba abierta
+  const goalSeen={};
+  function goal(key,reached,el,numEl){
+    const was=goalSeen[key];goalSeen[key]=reached;
+    if(was!==false||!reached)return;
+    try{if(localStorage.getItem("meta_"+key))return;localStorage.setItem("meta_"+key,"1")}catch(e){}
+    sparkle(el);
+    if(numEl&&!reduceMotion()){numEl.classList.remove("cheer");void numEl.offsetWidth;numEl.classList.add("cheer")}
+  }
   const durTxt=min=>min<60?min+" min":Math.floor(min/60)+" h "+(min%60?pad(min%60)+" min":"");
 
   /* ---------- storage: localStorage (caché + offline) + Supabase (compartido) ---------- */
@@ -565,30 +657,40 @@ body.rep-open{overflow:hidden}
   }
 
   // Siempre se guarda primero en local (instantáneo, funciona sin internet) y después se sube.
-  async function save(id,data){
+  // msg: si viene, muestra un aviso con "Deshacer" (el deshacer llama sin msg)
+  async function save(id,data,msg){
+    const u=msg?undoFor(()=>tomas,id,save,remove):null, isNew=!tomas.some(x=>x.id===id);
+    if(isNew)markFlash(id);
     upsertLocal({id,...data});enqueue({op:"upsert",id,row:toRow({id,...data})});
-    localSave();render();flush();buzz(25);
+    localSave();render();flush();buzz(25);if(msg)toast(msg,u);
   }
-  async function remove(id){
+  async function remove(id,msg){
+    const u=msg?undoFor(()=>tomas,id,save,remove):null;
     tomas=tomas.filter(x=>x.id!==id);enqueue({op:"delete",id});
-    localSave();render();flush();buzz([20,60,20]);
+    localSave();render();flush();buzz([20,60,20]);if(msg)toast(msg,u);
   }
-  function savePeso(id,data){
+  function savePeso(id,data,msg){
+    const u=msg?undoFor(()=>pesos,id,savePeso,removePeso):null;
     upsertPeso({id,...data});enqueue({op:"upsert",tbl:PTABLE,id,row:toPRow({id,...data})});
-    localSave();render();flush();buzz(25);
+    localSave();render();flush();buzz(25);if(msg)toast(msg,u);
   }
-  function removePeso(id){
+  function removePeso(id,msg){
+    const u=msg?undoFor(()=>pesos,id,savePeso,removePeso):null;
     pesos=pesos.filter(x=>x.id!==id);enqueue({op:"delete",tbl:PTABLE,id});
-    localSave();render();flush();buzz([20,60,20]);
+    localSave();render();flush();buzz([20,60,20]);if(msg)toast(msg,u);
   }
-  function savePanal(id,data){
+  function savePanal(id,data,msg){
+    const u=msg?undoFor(()=>panales,id,savePanal,removePanal):null;
+    if(!panales.some(x=>x.id===id))markFlash(id);
     upsertPanal({id,...data});enqueue({op:"upsert",tbl:DTABLE,id,row:toDRow({id,...data})});
-    localSave();render();flush();buzz(25);
+    localSave();render();flush();buzz(25);if(msg)toast(msg,u);
   }
-  function removePanal(id){
+  function removePanal(id,msg){
+    const u=msg?undoFor(()=>panales,id,savePanal,removePanal):null;
     panales=panales.filter(x=>x.id!==id);enqueue({op:"delete",tbl:DTABLE,id});
-    localSave();render();flush();buzz([20,60,20]);
+    localSave();render();flush();buzz([20,60,20]);if(msg)toast(msg,u);
   }
+  const panalTxt=d=>d.pis&&d.caca?"Pis y caca":d.pis?"Pis":"Caca";
   // Vibración corta como confirmación (Android; en iPhone no hay soporte y no pasa nada)
   function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
@@ -817,6 +919,7 @@ body.rep-open{overflow:hidden}
       b.querySelector(".gap").textContent=gap!=null?"+"+durTxt(gap):"";
       b.querySelector(".amt").textContent=amt;
       b.addEventListener("click",()=>openSheet(x));
+      flashEl(b,x.id,"var(--"+x.tipo+"-soft)");
       list.appendChild(b);
     });
   }
@@ -919,7 +1022,7 @@ body.rep-open{overflow:hidden}
     days.forEach((d,i)=>{
       const cx=pl+band*i+band/2, x=cx-bw/2, base=y(0);
       d.top=y(vals[i]);d.cx=cx;
-      const g=svgEl("g",{class:"col"+(i===tipIdx?" on":"")});
+      const g=svgEl("g",{class:"col"+(i===tipIdx?" on":""),style:"--i:"+i});
       if(metric==="ml"){
         const h1=base-y(d.mat), h2=base-y(d.form);
         if(d.mat)g.appendChild(svgEl("path",{d:colPath(x,base-h1,bw,h1,d.form?0:4),fill:"var(--c-materna)"}));
@@ -934,6 +1037,7 @@ body.rep-open{overflow:hidden}
       const t2=svgEl("text",{class:"ax",x:cx,y:H-pb+30,"text-anchor":"middle"});t2.textContent=new Date(d.from).getDate();svg.appendChild(t2);
       const hit=svgEl("rect",{class:"hit",x:pl+band*i,y:pt,width:band,height:ih+pb,"data-i":i});svg.appendChild(hit);
     });
+    animKey(svg,weekOffset+"|"+metric,900);
     box.classList.toggle("sel",tipIdx!=null);
     showTip(tipIdx);
 
@@ -1169,6 +1273,7 @@ body.rep-open{overflow:hidden}
     let sub="mamadera "+mam+" ml"+(teta?" + teta "+teta+" min ≈ "+r10(tml)+" ml":"")+". La raya es lo que necesita en el día para seguir en su curva";
     if(isToday)sub+="; la punteada, por dónde iría a esta hora (≈ "+r10(need*frac)+" ml)";
     $("needSub").textContent=sub+". Orientativo.";
+    if(isToday)goal(todayStr()+"_leche",tot>=need,$("needBar"),$("needTxt"));
     $("needBar").setAttribute("aria-label","Tomó aproximadamente "+r10(tot)+" de "+r10(need)+" ml que necesita en el día");
   }
 
@@ -1189,6 +1294,7 @@ body.rep-open{overflow:hidden}
     };
     bar("Pis",pis,PIS_GOAL,isToday?PIS_GOAL*frac:null);
     bar("Caca",caca,CACA_GOAL);
+    if(isToday)goal(todayStr()+"_pis",pis>=PIS_GOAL,$("dgPisBar"),$("dgPisTxt"));
     let h="Lo esperable a esta edad: 6 o más pañales mojados por día"+(isToday?" (la punteada marca por dónde iría a esta hora)":"")+". La caca varía mucho: de varias por día a una cada 2 o 3 días puede ser normal si es blanda y está bien.";
     if(!isToday&&day.length&&pis<4)h="Ese día hubo menos de 4 pañales mojados anotados. Si fue así de verdad y se repite, conviene consultar. "+h;
     $("dgHint").textContent=h;
@@ -1198,6 +1304,7 @@ body.rep-open{overflow:hidden}
       b.textContent=hhmm(x.t)+" "+(x.pis&&x.caca?"pis + caca":x.pis?"pis":"caca");
       b.setAttribute("aria-label","Pañal de las "+hhmm(x.t)+", tocar para cambiar o borrar");
       b.addEventListener("click",()=>openPanal(x));
+      flashEl(b,x.id);
       ul.appendChild(b);
     });
   }
@@ -1205,7 +1312,8 @@ body.rep-open{overflow:hidden}
   document.querySelectorAll("[data-dp]").forEach(b=>b.addEventListener("click",()=>{
     const k=b.dataset.dp;
     if(dayOffset>0)return openPanal(null,k);
-    savePanal(newId(),{t:Date.now(),pis:k!=="caca",caca:k!=="pis"});
+    const d={t:Date.now(),pis:k!=="caca",caca:k!=="pis"};
+    savePanal(newId(),d,panalTxt(d)+" guardado a las "+hhmm(d.t));
   }));
   $("dpManual").addEventListener("click",()=>openPanal(null,"caca"));
 
@@ -1224,18 +1332,18 @@ body.rep-open{overflow:hidden}
     dBase=rec?startOfDayMs(rec.t):startOfDay(dayOffset);
     setDKind(rec?kindOf(rec):k||"pis");
     $("dfHora").value=rec?hhmm(rec.t):dayOffset===0?hhmm(Date.now()):"";
-    dHint();$("dScrim").hidden=false;
+    dHint();showScrim($("dScrim"));
     setTimeout(()=>$("dfHora").focus(),50);
   }
-  function closePanal(){$("dScrim").hidden=true;dEditing=null}
+  function closePanal(){hideScrim($("dScrim"));dEditing=null}
   document.querySelectorAll("[data-dk]").forEach(b=>b.addEventListener("click",()=>setDKind(b.dataset.dk)));
   $("dfHora").addEventListener("input",dHint);
   $("dfCancel").addEventListener("click",closePanal);
   $("dScrim").addEventListener("click",e=>{if(e.target===$("dScrim"))closePanal()});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("dScrim").hidden)closePanal()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen("dScrim"))closePanal()});
   $("dfDel").addEventListener("click",()=>{
     if(!dConfirm){dConfirm=true;$("dfDel").textContent="¿Seguro? Tocá de nuevo";return}
-    removePanal(dEditing.id);closePanal();
+    removePanal(dEditing.id,"Pañal borrado");closePanal();
   });
   $("dForm").addEventListener("submit",e=>{
     e.preventDefault();
@@ -1243,7 +1351,8 @@ body.rep-open{overflow:hidden}
     if(!v){$("dfErr").textContent="Poné la hora.";$("dfErr").hidden=false;return}
     const t=atTime(dBase,v);
     if(t>Date.now()+5*6e4){$("dfErr").textContent="Esa hora todavía no pasó.";$("dfErr").hidden=false;return}
-    savePanal(dEditing?dEditing.id:newId(),{t,pis:dKind!=="caca",caca:dKind!=="pis"});closePanal();
+    const d={t,pis:dKind!=="caca",caca:dKind!=="pis"};
+    savePanal(dEditing?dEditing.id:newId(),d,dEditing?"Pañal actualizado":panalTxt(d)+" guardado a las "+hhmm(t));closePanal();
   });
 
   // Conclusiones sobre cuánto toma en total, sumando la teta estimada con los pesos
@@ -1410,9 +1519,10 @@ body.rep-open{overflow:hidden}
       if(tr)line(tr.at,end,"proj");
     }
     // pesos reales
-    if(ps.length>1)svg.appendChild(svgEl("path",{class:"wline",d:"M"+ps.map(p=>X(ageOf(p.fecha)).toFixed(1)+","+Y(p.g/1000).toFixed(1)).join("L")}));
-    ps.forEach(p=>{
-      const c=svgEl("circle",{class:"wpt",cx:X(ageOf(p.fecha)),cy:Y(p.g/1000),r:4});
+    if(ps.length>1)svg.appendChild(svgEl("path",{class:"wline",pathLength:1,d:"M"+ps.map(p=>X(ageOf(p.fecha)).toFixed(1)+","+Y(p.g/1000).toFixed(1)).join("L")}));
+    if(svg.id==="pSvg")animKey(svg,ps.map(p=>p.fecha+":"+p.g).join(),1700);
+    ps.forEach((p,i)=>{
+      const c=svgEl("circle",{class:"wpt",cx:X(ageOf(p.fecha)),cy:Y(p.g/1000),r:4,style:"--i:"+(i*Math.min(1,10/ps.length)).toFixed(2)});
       const ti=svgEl("title",{});ti.textContent=fmtFecha(p.fecha)+" · "+kg(p.g)+" kg";c.appendChild(ti);svg.appendChild(c);
     });
   }
@@ -1614,19 +1724,19 @@ body.rep-open{overflow:hidden}
     $("pfFecha").min=NAC;$("pfFecha").max=todayStr();
     $("pfFecha").value=rec?rec.fecha:todayStr();
     $("pfKg").value=rec?kg(rec.g):"";
-    pHint();$("pScrim").hidden=false;
+    pHint();showScrim($("pScrim"));
     setTimeout(()=>$("pfKg").focus(),50);
   }
-  function closePeso(){$("pScrim").hidden=true;pEditing=null}
+  function closePeso(){hideScrim($("pScrim"));pEditing=null}
   function pErr(m){$("pfErr").textContent=m;$("pfErr").hidden=false}
   $("pAdd").addEventListener("click",()=>openPeso(null));
   $("pfCancel").addEventListener("click",closePeso);
   $("pScrim").addEventListener("click",e=>{if(e.target===$("pScrim"))closePeso()});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pScrim").hidden)closePeso()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen("pScrim"))closePeso()});
   ["pfFecha","pfKg"].forEach(id=>$(id).addEventListener("input",pHint));
   $("pfDel").addEventListener("click",()=>{
     if(!pConfirm){pConfirm=true;$("pfDel").textContent="¿Seguro? Tocá de nuevo";return}
-    removePeso(pEditing.id);closePeso();
+    removePeso(pEditing.id,"Peso borrado");closePeso();
   });
   $("pForm").addEventListener("submit",e=>{
     e.preventDefault();
@@ -1638,7 +1748,7 @@ body.rep-open{overflow:hidden}
     // un peso por día: si ya hay uno ese día, se reemplaza
     const same=!pEditing&&pesos.find(p=>p.fecha===f);
     const id=pEditing?pEditing.id:same?same.id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    savePeso(id,{fecha:f,g});closePeso();
+    savePeso(id,{fecha:f,g},"Peso guardado: "+kg(g)+" kg");closePeso();
   });
 
   function tick(){
@@ -1661,15 +1771,29 @@ body.rep-open{overflow:hidden}
   $("qTeta").addEventListener("click",async()=>{
     if(tomas.find(x=>x.tipo==="teta"&&!x.fin))return;
     dayOffset=0;
-    try{await save(newId(),{tipo:"teta",t:Date.now(),fin:null})}catch(e){showNotice(e)}
+    try{await save(newId(),{tipo:"teta",t:Date.now(),fin:null},"Teta iniciada a las "+hhmm(Date.now()))}catch(e){showNotice(e)}
   });
   $("liveStop").addEventListener("click",async()=>{
     const a=tomas.find(x=>x.tipo==="teta"&&!x.fin);if(!a)return;
-    try{await save(a.id,{tipo:"teta",t:a.t,fin:Date.now()})}catch(e){showNotice(e)}
+    const fin=Date.now();
+    try{await save(a.id,{tipo:"teta",t:a.t,fin},"Teta terminada · "+durTxt(Math.max(1,Math.round((fin-a.t)/6e4))))}catch(e){showNotice(e)}
   });
   $("fab").addEventListener("click",()=>openSheet(null,"materna"));
-  $("prev").addEventListener("click",()=>{dayOffset++;render()});
-  $("next").addEventListener("click",()=>{if(dayOffset>0){dayOffset--;render()}});
+  // +1 = día anterior (entra desde la izquierda), −1 = día siguiente
+  function goDay(delta){
+    const nd=dayOffset+delta;if(nd<0)return;
+    dayOffset=nd;render();
+    const c=$("dayCard");c.classList.remove("slide-l","slide-r");void c.offsetWidth;c.classList.add(delta>0?"slide-r":"slide-l");
+  }
+  $("prev").addEventListener("click",()=>goDay(1));
+  $("next").addEventListener("click",()=>goDay(-1));
+  let sw=null;
+  $("dayCard").addEventListener("touchstart",e=>{const t=e.touches[0];sw=e.touches.length===1?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+  $("dayCard").addEventListener("touchend",e=>{
+    if(!sw)return;const t=e.changedTouches[0], dx=t.clientX-sw.x, dy=t.clientY-sw.y, dt=Date.now()-sw.at;sw=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)&&dt<700)goDay(dx>0?1:-1);
+  },{passive:true});
+  $("toastUndo").addEventListener("click",()=>{const u=$("toast")._undo;hideToast();if(u){u();toast("Listo, se deshizo")}});
   function showNotice(e){$("notice").textContent="No se pudo guardar"+(e&&e.code?" ("+e.code+")":"")+". Probá de nuevo.";$("notice").hidden=false}
 
   /* ---------- sheet ---------- */
@@ -1708,16 +1832,16 @@ body.rep-open{overflow:hidden}
       $("fHora").value=now;$("fMl").value="";$("fIni").value=now;$("fFin").value="";
       setTipo(tipo||"materna");
     }
-    $("scrim").hidden=false;
+    showScrim($("scrim"));
     setTimeout(()=>{(tipoSel==="teta"?$("fIni"):$("fMl")).focus()},50);
   }
-  function closeSheet(){$("scrim").hidden=true;editing=null}
+  function closeSheet(){hideScrim($("scrim"));editing=null}
   $("fCancel").addEventListener("click",closeSheet);
   $("scrim").addEventListener("click",e=>{if(e.target===$("scrim"))closeSheet()});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("scrim").hidden)closeSheet()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen("scrim"))closeSheet()});
   $("fDel").addEventListener("click",async()=>{
     if(!confirmDel){confirmDel=true;$("fDel").textContent="¿Seguro? Tocá de nuevo";return}
-    try{await remove(editing.id);closeSheet()}catch(e){$("fErr").textContent="No se pudo borrar. Probá de nuevo.";$("fErr").hidden=false}
+    try{await remove(editing.id,"Toma borrada");closeSheet()}catch(e){$("fErr").textContent="No se pudo borrar. Probá de nuevo.";$("fErr").hidden=false}
   });
   $("form").addEventListener("submit",async e=>{
     e.preventDefault();
@@ -1735,7 +1859,8 @@ body.rep-open{overflow:hidden}
       data={tipo:tipoSel,t:atTime(base,$("fHora").value),ml};
     }
     $("fSave").disabled=true;
-    try{await save(editing?editing.id:newId(),data);closeSheet()}
+    const msg=editing?"Toma actualizada":data.tipo==="teta"?"Teta"+(data.fin?" de "+durTxt(Math.round((data.fin-data.t)/6e4)):"")+" guardada":data.ml+" ml de "+NAMES[data.tipo].toLowerCase()+" a las "+hhmm(data.t);
+    try{await save(editing?editing.id:newId(),data,msg);closeSheet()}
     catch(ex){err("No se pudo guardar. Probá de nuevo.")}
     finally{$("fSave").disabled=false}
   });
